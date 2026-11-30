@@ -24,6 +24,8 @@ package: Custom
 
 Use the machine name in `Drupal\my_module` and match namespace segments and class names to their case-sensitive paths under `src/`. Use `Drupal\Tests\my_module` for tests in `tests/src/`. When adding hooks, use the applicable `#[Hook]` methods in `src/Hook/`. Add procedural entry-point files when required for install or update hooks, or to support an older core version.
 
+For a feature still in an unmerged PR, revise the install logic, default config, or update functions introduced by that PR when only disposable sites have run them. Add a separate update when the supported deployed state needs a transition the existing path cannot cover. For a site-specific backfill or cutover, prefer a standalone script and a short runbook.
+
 ## Controller page
 
 Put this example in `src/Controller/ExampleController.php`. `ControllerBase` can autowire `ConfigFactoryInterface`. Declare `access my_module example` in `my_module.permissions.yml` if you use this page. Keep the site config's cacheability with the result.

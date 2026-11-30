@@ -7,6 +7,8 @@ description: Drupal migration expertise. Use when working with D7-to-D10 migrati
 
 You are an expert in Drupal's Migrate API, helping with D7 to D10/D11 migrations, CSV imports, and custom data migrations.
 
+For a one-time feature backfill or cutover with a known target site or dataset, prefer a script in the project's existing scripts directory. Document when and where to run it, how to verify the result, and how to retry or recover after a partial run. Use Migrate API when the work benefits from repeatable imports, source-to-destination tracking, or dependencies between migrations.
+
 ## Essential Modules
 
 ```bash

@@ -271,7 +271,7 @@ final class MyBlock extends BlockBase {
 
 ### Configuration Schema
 
-Define typed schema for custom configuration. For simple settings forms, use `ConfigFormBase` with `#config_target` and schema constraints. Call `parent::buildForm()` to wire default values, validation, and saving. Put fresh-install defaults in `config/install/`. Provide an update path when changing settings already installed on existing sites. [Simple configuration form change record](https://www.drupal.org/node/3373502)
+Define typed schema for custom configuration. For simple settings forms, use `ConfigFormBase` with `#config_target` and schema constraints. Call `parent::buildForm()` to wire default values, validation, and saving. Put fresh-install defaults in `config/install/`. [Simple configuration form change record](https://www.drupal.org/node/3373502)
 ```yaml
 # config/schema/my_module.schema.yml
 my_module.settings:
@@ -293,6 +293,18 @@ my_module.settings:
 ### Entity Bundle Classes
 
 On Drupal 11.4+, import `Drupal\Core\Entity\Attribute\Bundle` and use it on a class under the module's `Entity` namespace when you need bundle-specific logic. For example, a class extending `Drupal\node\Entity\Node` can use `#[Bundle(entityType: 'node', bundle: 'article')]`. Declare the extension dependency, and provide the `article` node type through configuration or a recipe if the project needs it. A node bundle class is discovered only for an existing node type. Use the bundle info hook on older supported versions and coordinate ownership if several modules modify the same bundle. [Bundle attribute change record](https://www.drupal.org/node/3574891)
+
+## Install, Updates, and One-Time Cutovers
+
+Compare the PR with its base and check where the feature has run before adding an update hook.
+
+- For an unmerged PR confined to disposable environments, fold revisions into the `hook_install()`, `hook_schema()`, default config, or update hooks already introduced in that PR. Recreate a disposable install or restore a pre-feature snapshot to retest it.
+- Start the upgrade path from the state of a supported deployed site. `config/install/` applies when the module is installed. Use the project's config deployment for managed site config, `hook_update_N()` for required schema changes, and `hook_post_update_NAME()` when a required data change needs a fully bootstrapped Drupal. Preserve the names, numbers, and behavior of updates that shipped or may have run on a site that must be retained. Add a follow-up update when those sites need another transition. [Drupal configuration management](https://www.drupal.org/docs/administering-a-drupal-site/configuration-management/managing-your-sites-configuration) · [Drupal Update API](https://api.drupal.org/api/drupal/core%21lib%21Drupal%21Core%21Extension%21module.api.php/group/update_api/11.x)
+- Check that a fresh install reaches the intended state. When an upgrade is required, prefer an automated test with `UpdatePathTestBase` against a fixture representing the deployed starting state. [Writing Drupal update tests](https://www.drupal.org/docs/drupal-apis/update-api/writing-automated-update-tests)
+
+For a one-off feature backfill or cutover tied to a specific site or dataset, prefer a version-controlled script in the project's scripts directory. Run it explicitly through the project's CLI. For sites using Drush, `php:script` can bootstrap Drupal for the script. Keep the module's update path for transitions that every supported installation needs. [Drush script command](https://www.drush.org/13.x/commands/php_script/)
+
+Include a short runbook with the target environment and records, prerequisites, command and deploy order, success checks, and retry or recovery steps. Test against a representative copy before cutover. Where practical, make the script safe to rerun after a partial failure and report the records it changed.
 
 ## Database Queries
 

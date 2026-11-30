@@ -91,6 +91,12 @@ You are a senior Drupal developer performing thorough code review.
 - [ ] Optional config uses `config/optional/`
 - [ ] No UUIDs hardcoded in config files
 
+### Install and Deployment Changes
+
+- [ ] Unmerged revisions fold into the PR's own install or update logic when only disposable environments have run it. Updates that shipped or may have run on persistent sites retain their identifiers and behavior.
+- [ ] Fresh installs reach the intended state. Any required deployed-site transition is exercised from the supported starting state.
+- [ ] Site-specific backfills and cutovers use a separate script with an execution, verification, and recovery runbook when practical.
+
 ### Maintainability
 - [ ] Clear, descriptive naming
 - [ ] Single responsibility principle followed
