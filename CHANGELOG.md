@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Changed
+
+- Default the expert skill, module scaffold, and reviewer to Drupal 11.4+ with version-aware guidance for older core. Use attributes for controller routes and keep YAML for form routes and older controller compatibility.
+- Cover class namespaces and discovery, constructor autowiring, module and theme hooks, bundle classes, typed settings forms, cacheability, and kernel HTTP tests.
+- Document installation from the Favorite Agency fork with agr for skills and direct copies for Claude Code agents and commands.
+- Prefer automated regression tests and document PHPUnit, Drupal Coder, PHPStan, and Rector using the project's existing toolchain and configuration.
+- Fold install and update changes into their unmerged PR when safe, and prefer documented one-time scripts for site-specific cutovers.
+
 ## [0.2.0] - 2026-04-22
 
 ### Added

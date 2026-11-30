@@ -28,24 +28,20 @@ This repository contains reusable Claude Code resources for Drupal development. 
 - Purpose: Specialized subagents for delegation
 - Frontmatter: `name`, `description`, `tools`, optional `model`
 
-## Code Style Requirements
+## Code examples
 
-All Drupal code examples must follow:
-- **PHP 8.2+ features**: Constructor property promotion, typed properties
-- **PHP Attributes**: Use `#[Block(...)]` style, not `@Block` annotations
-- **Dependency injection**: No `\Drupal::service()` in classes
-- **Config schema**: Required for all custom configuration
+- Default new site guidance to Drupal 11.4+ and PHP 8.3 syntax. Record the minimum Drupal version when an example uses a version-specific API.
+- Match the case-sensitive PSR-4 path and extension namespace. Verify discovery via Drupal's router, plugin manager, hook system, or container as appropriate.
+- Use controller route attributes for 11.4+ examples and YAML for config form routes and older-core fallbacks. Use plugin attributes where supported.
+- Prefer constructor injection, typed configuration schema, and cacheable output and access results.
 
-## Philosophy
+Check existing project code, core features, and contributed extensions before proposing new custom code.
 
-**Research before building.** All skills and commands should encourage checking drupal.org for existing contrib modules before writing custom code.
+## Testing changes
 
-## Testing Changes
-
-After modifying resources:
-1. Validate YAML frontmatter syntax
-2. Check code examples compile/run
-3. Test installation: `agr add madsnorgaard/<resource>`
+1. Run the validation workflow checks for YAML frontmatter and Markdown.
+2. Lint changed code examples. Verify behavior in Drupal for examples that depend on discovery, access, or configuration.
+3. Install the changed skill in a disposable project. For agents and commands, verify the documented Claude Code file locations.
 
 ## Naming Conventions
 
@@ -53,26 +49,6 @@ After modifying resources:
 - Command names: `action-noun` pattern (e.g., `module-scaffold`)
 - Agent names: `domain-reviewer` pattern (e.g., `drupal-reviewer`)
 
-## Installation Commands
+## Installation
 
-Resources are installed via Kasper Junge's [agent-resources](https://github.com/kasperjunge/agent-resources) CLI:
-
-```bash
-# Install agr
-uv tool install agr
-
-# Add resources (type auto-detected from repo)
-agr add <username>/<resource-name>
-
-# Try temporarily without installing
-agrx <username>/<resource-name>
-
-# Remove a resource
-agr remove <resource-name>
-
-# List installed resources
-agr list
-
-# Use --type flag if multiple resources share a name
-agr add <username>/<resource-name> --type skill
-```
+Install the expert skill with `agr add favorite-agency/drupal-agent-resources/drupal-expert` or follow the [README installation steps](README.md#installation). To install a Claude Code agent or slash command, copy its Markdown file from `.claude/agents/` or `.claude/commands/` into the matching directory in your project.

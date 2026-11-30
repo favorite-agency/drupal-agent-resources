@@ -422,6 +422,8 @@ Then run: `ddev refresh`
 
 ## CI/CD Integration
 
+These examples assume the project already uses PHPUnit and has locked its test dependencies. Run the project's existing test command and configuration inside DDEV.
+
 ### GitHub Actions
 ```yaml
 # .github/workflows/test.yml

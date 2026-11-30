@@ -39,16 +39,12 @@ ddev composer show drupal/* --format=table
 
 ### Identify Deprecated or Incompatible Modules
 
+Run the site's configured deprecation checks. For example, when the project already uses `drupal-check`, run it on the Drupal code paths under review.
+
 ```bash
 # Check for Drupal 10 compatibility
 ddev exec vendor/bin/drupal-check -ad modules/contrib/
 ddev exec vendor/bin/drupal-check -ad modules/custom/
-```
-
-If `drupal-check` is not installed:
-
-```bash
-ddev composer require --dev mglaman/drupal-check
 ```
 
 ### Export Current Configuration
@@ -577,7 +573,7 @@ UPDATE key_value SET value = 'i:10101;' WHERE collection = 'system.schema' AND n
 - [ ] Database snapshot taken (`ddev snapshot`)
 - [ ] Configuration exported and committed
 - [ ] `system.schema` versions recorded
-- [ ] `drupal-check` run against all custom and contrib modules
+- [ ] Existing compatibility checks run against the affected modules, with any gaps recorded
 - [ ] Contrib modules verified for D10-compatible releases on drupal.org
 - [ ] Custom module `.info.yml` files updated with `core_version_requirement: ^9 || ^10`
 - [ ] Staging/dev environment — never run this on production first

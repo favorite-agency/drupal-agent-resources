@@ -1,199 +1,130 @@
 ---
 name: module-scaffold
-description: Generate a new Drupal module with best-practice structure
+description: Generate a Drupal module using Drupal 11.4 defaults and the project's compatibility requirements
 arguments: "[module_name]"
 ---
 
-# Drupal Module Scaffolding
+# Scaffold a Drupal module
 
-Create a new Drupal module following best practices.
+Use `/module-scaffold [module_name]`. Check the project for existing code and suitable core or contributed extensions. Read `composer.json`, `composer.lock`, and existing custom modules to find the webroot, supported core and PHP versions, and naming conventions. Default new work to Drupal 11.4+ when no other compatibility target is specified.
 
-**Usage:** `/module-scaffold [module_name]`
+Use the supplied module machine name if it starts with a lowercase letter and contains only lowercase letters, digits, and underscores. Check that it is available. Ask for missing requirements that affect what the module needs.
 
-If a module name is provided as an argument, use it directly. Otherwise, prompt the user for requirements.
+## Module metadata and classes
 
-## Step 1: Research First
+Create `my_module.info.yml` and add extension dependencies as needed. Set the core requirement to the oldest supported version. This example uses 11.4 APIs.
 
-**Before creating a custom module, ask the developer:**
-
-1. "What functionality do you need?"
-2. "Have you searched drupal.org for existing modules that provide this?"
-3. "Would you like me to search for contrib alternatives first?"
-
-**If developer hasn't researched:**
-- Offer to search drupal.org/project/project_module
-- Look for modules with: security coverage, active maintenance, D10/11 compatibility
-- Only proceed with custom module if no suitable contrib exists
-
-## Step 2: Gather Requirements
-
-Ask the developer for:
-
-1. **Module machine name** (e.g., `my_module`)
-   - Must be lowercase, underscores only, start with letter
-2. **Module human name** (e.g., "My Module")
-3. **Module description** (one sentence)
-4. **What the module needs:**
-   - [ ] Custom service?
-   - [ ] Custom block plugin?
-   - [ ] Custom form (config or regular)?
-   - [ ] Custom controller/page?
-   - [ ] Custom permissions?
-   - [ ] Event subscriber?
-   - [ ] Custom entity? (complex - confirm needed)
-
-## Step 3: Generate Structure
-
-### Always Create
-
-**my_module.info.yml**
 ```yaml
-name: 'Module Name'
+name: 'My Module'
 type: module
-description: 'Module description.'
-core_version_requirement: ^10 || ^11
+description: 'Provides the project-specific feature.'
+core_version_requirement: ^11.4
 package: Custom
 ```
 
-**my_module.module**
-```php
-<?php
+Use the machine name in `Drupal\my_module` and match namespace segments and class names to their case-sensitive paths under `src/`. Use `Drupal\Tests\my_module` for tests in `tests/src/`. When adding hooks, use the applicable `#[Hook]` methods in `src/Hook/`. Add procedural entry-point files when required for install or update hooks, or to support an older core version.
 
-/**
- * @file
- * Primary module hooks for My Module.
- */
+For a feature still in an unmerged PR, revise the install logic, default config, or update functions introduced by that PR when only disposable sites have run them. Add a separate update when the supported deployed state needs a transition the existing path cannot cover. For a site-specific backfill or cutover, prefer a standalone script and a short runbook.
 
-declare(strict_types=1);
-```
+## Controller page
 
-### If Service Needed
+Put this example in `src/Controller/ExampleController.php`. `ControllerBase` can autowire `ConfigFactoryInterface`. Declare `access my_module example` in `my_module.permissions.yml` if you use this page. Keep the site config's cacheability with the result.
 
-**my_module.services.yml**
-```yaml
-services:
-  my_module.example:
-    class: Drupal\my_module\Service\ExampleService
-    arguments: ['@entity_type.manager', '@current_user']
-```
-
-**src/Service/ExampleService.php**
 ```php
 <?php
 
 declare(strict_types=1);
 
-namespace Drupal\my_module\Service;
+namespace Drupal\my_module\Controller;
 
-use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Session\AccountProxyInterface;
+use Drupal\Core\Cache\CacheableMetadata;
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Controller\ControllerBase;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * Example service with dependency injection.
+ * Displays the module's example page.
  */
-final class ExampleService {
+final class ExampleController extends ControllerBase {
 
   public function __construct(
-    protected EntityTypeManagerInterface $entityTypeManager,
-    protected AccountProxyInterface $currentUser,
+    private readonly ConfigFactoryInterface $siteConfigFactory,
   ) {}
 
   /**
-   * Example method.
+   * Builds the example page.
+   *
+   * @return array<string, mixed>
+   *   A render array for the example page.
    */
-  public function doSomething(): void {
-    // Implementation here.
-  }
-
-}
-```
-
-### If Block Plugin Needed
-
-**src/Plugin/Block/ExampleBlock.php**
-```php
-<?php
-
-declare(strict_types=1);
-
-namespace Drupal\my_module\Plugin\Block;
-
-use Drupal\Core\Block\Attribute\Block;
-use Drupal\Core\Block\BlockBase;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
-use Drupal\Core\StringTranslation\TranslatableMarkup;
-use Symfony\Component\DependencyInjection\ContainerInterface;
-
-/**
- * Provides an example block.
- */
-#[Block(
-  id: 'my_module_example',
-  admin_label: new TranslatableMarkup('Example Block'),
-  category: new TranslatableMarkup('Custom'),
-)]
-final class ExampleBlock extends BlockBase implements ContainerFactoryPluginInterface {
-
-  public static function create(
-    ContainerInterface $container,
-    array $configuration,
-    $plugin_id,
-    $plugin_definition,
-  ): static {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-    );
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public function build(): array {
-    return [
-      '#markup' => $this->t('Hello world!'),
-      '#cache' => [
-        'contexts' => ['user'],
-        'tags' => [],
-        'max-age' => 3600,
-      ],
+  #[Route(
+    path: '/my-module/example',
+    name: 'my_module.example',
+    requirements: ['_permission' => 'access my_module example'],
+    defaults: ['_title' => new TranslatableMarkup('Example page')],
+    methods: ['GET'],
+  )]
+  public function page(): array {
+    $site = $this->siteConfigFactory->get('system.site');
+    $build = [
+      '#markup' => $this->t('Welcome to @site.', ['@site' => $site->get('name')]),
     ];
+    CacheableMetadata::createFromObject($site)->applyTo($build);
+    return $build;
   }
 
 }
 ```
 
-### If Config Form Needed
+If the module must support core below 11.4, remove the route attribute and its imports, use the project's supported DI pattern, and put the equivalent controller route in `my_module.routing.yml`.
 
-**my_module.routing.yml**
+```yaml
+my_module.example:
+  path: '/my-module/example'
+  defaults:
+    _controller: '\Drupal\my_module\Controller\ExampleController::page'
+    _title: 'Example page'
+  requirements:
+    _permission: 'access my_module example'
+  methods: [GET]
+```
+
+## Settings form
+
+Keep the `_form` route in `my_module.routing.yml`. Declare `administer my_module` if you use this form. Menu links can refer to the same route name from `my_module.links.menu.yml`.
+
 ```yaml
 my_module.settings:
   path: '/admin/config/my-module'
   defaults:
     _form: '\Drupal\my_module\Form\SettingsForm'
-    _title: 'My Module Settings'
+    _title: 'My Module settings'
   requirements:
-    _permission: 'administer site configuration'
+    _permission: 'administer my_module'
+  options:
+    _admin_route: true
 ```
 
-**my_module.links.menu.yml**
+Declare the permissions needed by the selected routes in `my_module.permissions.yml`.
+
 ```yaml
-my_module.settings:
-  title: 'My Module'
-  description: 'Configure My Module settings.'
-  route_name: my_module.settings
-  parent: system.admin_config
-  weight: 100
+access my_module example:
+  title: 'Access the My Module example page'
+administer my_module:
+  title: 'Administer My Module'
+  restrict access: true
 ```
 
-**config/install/my_module.settings.yml**
+Put defaults in `config/install/my_module.settings.yml`.
+
 ```yaml
 enabled: true
 limit: 10
 ```
 
-**config/schema/my_module.schema.yml**
+Put the schema in `config/schema/my_module.schema.yml`.
+
 ```yaml
 my_module.settings:
   type: config_object
@@ -205,9 +136,14 @@ my_module.settings:
     limit:
       type: integer
       label: 'Limit'
+      constraints:
+        Range:
+          min: 1
+          max: 100
 ```
 
-**src/Form/SettingsForm.php**
+Put the form in `src/Form/SettingsForm.php`. `#config_target` connects these form elements to their config properties. `ConfigFormBase` loads the defaults, validates values against the schema, and saves the values.
+
 ```php
 <?php
 
@@ -219,7 +155,7 @@ use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 
 /**
- * Configuration form for My Module.
+ * Configures My Module.
  */
 final class SettingsForm extends ConfigFormBase {
 
@@ -231,28 +167,37 @@ final class SettingsForm extends ConfigFormBase {
   }
 
   /**
-   * {@inheritdoc}
+   * Identifies the configuration this form edits.
+   *
+   * @return list<string>
+   *   The names of editable configuration objects.
    */
   protected function getEditableConfigNames(): array {
     return ['my_module.settings'];
   }
 
   /**
-   * {@inheritdoc}
+   * Builds the module settings form.
+   *
+   * @param array<string, mixed> $form
+   *   The existing form elements.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The current form state.
+   *
+   * @return array<string, mixed>
+   *   The settings form.
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
-    $config = $this->config('my_module.settings');
-
     $form['enabled'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Enabled'),
-      '#default_value' => $config->get('enabled'),
+      '#config_target' => 'my_module.settings:enabled',
     ];
 
     $form['limit'] = [
       '#type' => 'number',
       '#title' => $this->t('Limit'),
-      '#default_value' => $config->get('limit'),
+      '#config_target' => 'my_module.settings:limit',
       '#min' => 1,
       '#max' => 100,
     ];
@@ -260,122 +205,17 @@ final class SettingsForm extends ConfigFormBase {
     return parent::buildForm($form, $form_state);
   }
 
-  /**
-   * {@inheritdoc}
-   */
-  public function submitForm(array &$form, FormStateInterface $form_state): void {
-    $this->config('my_module.settings')
-      ->set('enabled', $form_state->getValue('enabled'))
-      ->set('limit', $form_state->getValue('limit'))
-      ->save();
-
-    parent::submitForm($form, $form_state);
-  }
-
 }
 ```
 
-### If Permissions Needed
+## Optional services and plugins
 
-**my_module.permissions.yml**
-```yaml
-administer my_module:
-  title: 'Administer My Module'
-  description: 'Configure My Module settings.'
-  restrict access: true
-```
+Place reusable business logic in `src/Service/`, with typed constructor dependencies and a service entry in `my_module.services.yml`. Reference existing services by ID and verify the container can instantiate the class.
 
-### Always Create Test Structure
+Put block plugins in `src/Plugin/Block/` and import `Drupal\Core\Block\Attribute\Block`. Use `TranslatableMarkup` for the label and declare the `drupal:block` dependency if the module relies on Block. For plugins with dependencies, check whether the base class and plugin manager support autowiring or need an explicit factory.
 
-**tests/src/Unit/.gitkeep**
-**tests/src/Kernel/.gitkeep**
-**tests/src/Functional/.gitkeep**
+## Verify in local development
 
-**Example Kernel Test (if service exists):**
-```php
-<?php
+Prefer automated tests for route discovery, allowed and denied access, and settings form validation and persistence. Use `tests/src/Kernel/` for container, config, plugin, and focused HTTP integration tests, and `tests/src/Functional/` for full user flows. Test the oldest supported Drupal version if the module advertises compatibility.
 
-declare(strict_types=1);
-
-namespace Drupal\Tests\my_module\Kernel;
-
-use Drupal\KernelTests\KernelTestBase;
-use Drupal\my_module\Service\ExampleService;
-
-/**
- * Tests the ExampleService.
- *
- * @group my_module
- */
-final class ExampleServiceTest extends KernelTestBase {
-
-  protected static $modules = ['my_module'];
-
-  /**
-   * Tests that the service can be instantiated.
-   */
-  public function testServiceExists(): void {
-    $service = $this->container->get('my_module.example');
-    $this->assertInstanceOf(ExampleService::class, $service);
-  }
-
-}
-```
-
-## Step 4: Post-Generation
-
-After generating the module:
-
-```bash
-# Enable the module
-drush en my_module
-
-# Clear cache
-drush cr
-
-# Verify module is enabled
-drush pm:list --filter=my_module
-
-# Run tests (if created)
-./vendor/bin/phpunit modules/custom/my_module
-```
-
-## Final Structure
-
-```
-my_module/
-├── my_module.info.yml
-├── my_module.module
-├── my_module.services.yml
-├── my_module.routing.yml
-├── my_module.permissions.yml
-├── my_module.links.menu.yml
-├── config/
-│   ├── install/
-│   │   └── my_module.settings.yml
-│   └── schema/
-│       └── my_module.schema.yml
-├── src/
-│   ├── Controller/
-│   ├── Form/
-│   │   └── SettingsForm.php
-│   ├── Plugin/
-│   │   └── Block/
-│   │       └── ExampleBlock.php
-│   └── Service/
-│       └── ExampleService.php
-└── tests/
-    └── src/
-        ├── Unit/
-        ├── Kernel/
-        │   └── ExampleServiceTest.php
-        └── Functional/
-```
-
-## Reminders
-
-- Config schema is **required** for all custom configuration
-- All classes use **dependency injection** (no `\Drupal::service()`)
-- Test structure created from the start
-- Use PHP 8.2+ features (constructor promotion, typed properties)
-- Use PHP attributes for plugins (Drupal 11 style)
+Run targeted PHPUnit tests and the project's PHPCS, PHPStan, or Rector dry-run checks when those tools are already configured. Use the project's existing commands and rulesets. If the automated suite is unavailable, enable the module in a local test site, rebuild caches with the project's Drush or DDEV command, and document how you verified the changed behavior.
