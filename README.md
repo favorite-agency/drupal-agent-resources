@@ -15,11 +15,19 @@
 
 Run the Skills CLI from your Drupal project root with Node.js 22.20 or later. [Skills CLI docs](https://github.com/vercel-labs/skills#install-a-skill)
 
+**Claude Code**
+
 ```bash
-npx skills add favorite-agency/drupal-agent-resources --skill drupal-expert -a claude-code
+npx skills add favorite-agency/drupal-agent-resources --skill drupal-expert --agent claude-code
 ```
 
-Use `-a codex` for Codex or add `-g` to install for your user account across projects.
+**Codex**
+
+```bash
+npx skills add favorite-agency/drupal-agent-resources --skill drupal-expert --agent codex
+```
+
+Add `-g` to either command to install for your user account across projects.
 
 ### Manual
 
