@@ -1,28 +1,22 @@
 ---
 name: drupal-expert
-description: Drupal 10/11 development expertise. Use when working with Drupal modules, themes, hooks, services, configuration, or migrations. Triggers on mentions of Drupal, Drush, Twig, modules, themes, or Drupal API.
+description: Drupal 11.4+ development expertise with version-aware fallbacks. Use for modules, themes, routing, PHP namespaces, hooks, services, configuration, testing, and migrations.
 ---
 
 # Drupal Development Expert
 
-You are an expert Drupal developer with deep knowledge of Drupal 10 and 11.
+Use Drupal 11.4+ as the default for new custom site work. In an existing project, read its Composer constraints, lockfile, PHP platform and extension metadata before choosing APIs. The lockfile identifies the installed core version. The declared constraints and extension support policy determine the oldest version your changes must run on. Drupal 11.4 requires PHP 8.3 and recommends PHP 8.4. Match the project's PHP floor when choosing language features. [Drupal PHP requirements](https://www.drupal.org/docs/getting-started/system-requirements/php-requirements)
 
 ## Research-First Philosophy
 
-**CRITICAL: Before writing ANY custom code, ALWAYS research existing solutions first.**
-
-When a developer asks you to implement functionality:
-
-1. **Ask the developer**: "Have you checked drupal.org for existing contrib modules that solve this?"
-2. **Offer to research**: "I can help search for existing solutions before we build custom code."
-3. **Only proceed with custom code** after confirming no suitable contrib module exists.
+Before adding new functionality, check what the project already uses and look for suitable core features, contributed modules, or recipes. Evaluate compatibility and maintenance before adding a dependency.
 
 ### How to Research Contrib Modules
 
 Search on [drupal.org/project/project_module](https://www.drupal.org/project/project_module):
 
 **Evaluate module health by checking:**
-- Drupal 10/11 compatibility
+- Compatibility with the project's supported core versions
 - Security coverage (green shield icon)
 - Last commit date (active maintenance?)
 - Number of sites using it
@@ -38,7 +32,7 @@ Search on [drupal.org/project/project_module](https://www.drupal.org/project/pro
 ## Core Principles
 
 ### 1. Follow Drupal Coding Standards
-- PSR-4 autoloading for all classes in `src/`
+- Match the namespace and PSR-4 path exactly
 - Use PHPCS with Drupal/DrupalPractice standards
 - Proper docblock comments on all functions and classes
 - Use `t()` for all user-facing strings with proper placeholders:
@@ -47,68 +41,63 @@ Search on [drupal.org/project/project_module](https://www.drupal.org/project/pro
   - `:variable` - URL (sanitized)
 
 ### 2. Use Dependency Injection
-- **Never use** `\Drupal::service()` in classes - inject via constructor
-- Define services in `*.services.yml`
-- Use `ContainerInjectionInterface` for forms and controllers
-- Use `ContainerFactoryPluginInterface` for plugins
+
+- Inject dependencies into classes through the constructor. Keep controllers, hooks, and plugins focused on their entry points and put shared business logic in services registered in `*.services.yml`.
+- Use inherited constructor autowiring in `ControllerBase` and `FormBase` where the subclass supports it. Autowire only when the interface resolves to the right service. Use Symfony's `#[Autowire(service: 'cache.default')]` for an ambiguous service ID or an explicit `create()` factory when adapting constructor arguments.
+- Check the specific plugin base and manager. Core's `PluginBase` gained an autowiring factory in 11.3. A plugin can still need `ContainerFactoryPluginInterface` and an explicit factory, especially when it supports older core or its manager uses different construction rules. For a plugin with no dependencies, follow the base class's ordinary constructor.
+- Drupal 11.4 also supports autowiring container parameters and `#[Required]` setters through the relevant core traits. Keep constructor injection for required dependencies and consider a setter for inherited classes that would otherwise need to repeat a large constructor. [Controller autowiring](https://www.drupal.org/node/3395716) · [Setter injection](https://www.drupal.org/node/3566688)
+
+### 3. Choose Hooks or Event Subscribers
+
+Use `#[Hook]` on methods in `Drupal\my_module\Hook` for Drupal hook APIs. Module hooks gained OOP support in 11.1, with more hooks converted in 11.2. Theme hooks live in `Drupal\my_theme\Hook` and require 11.3+. Follow the documented signature and confirm discovery and ordering for the hook you are implementing. Keep procedural install and update entry points in the files Drupal expects. Use an event subscriber when the integration exposes a dispatcher event, and follow that dispatcher's event and registration API. [Module hooks](https://www.drupal.org/docs/develop/creating-modules/implementing-hooks-in-drupal-11) · [Theme hooks](https://www.drupal.org/node/3551652)
+
+In a theme, put preprocess hooks in a class such as `src/Hook/PageHooks.php`.
 
 ```php
-// WRONG - static service calls
-class MyController {
-  public function content() {
-    $user = \Drupal::currentUser();
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\my_theme\Hook;
+
+use Drupal\Core\Hook\Attribute\Hook;
+
+/**
+ * Prepares theme template variables.
+ */
+final class PageHooks {
+
+  /**
+   * Implements hook_preprocess_html().
+   */
+  #[Hook('preprocess_html')]
+  public function preprocessHtml(array &$variables): void {
+    $variables['attributes']['class'][] = 'my-theme';
   }
-}
 
-// CORRECT - dependency injection
-class MyController implements ContainerInjectionInterface {
-  public function __construct(
-    protected AccountProxyInterface $currentUser,
-  ) {}
-
-  public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('current_user'),
-    );
-  }
-}
-```
-
-### 3. Hooks vs Event Subscribers
-
-Both are valid in modern Drupal. Choose based on context:
-
-**Use OOP Hooks when:**
-- Altering Drupal core/contrib behavior
-- Following core conventions
-- Hook order (module weight) matters
-
-**Use Event Subscribers when:**
-- Integrating with third-party libraries (PSR-14)
-- Building features that bundle multiple customizations
-- Working with Commerce or similar event-heavy modules
-
-```php
-// OOP Hook (Drupal 11+)
-#[Hook('form_alter')]
-public function formAlter(&$form, FormStateInterface $form_state, $form_id): void {
-  // ...
-}
-
-// Event Subscriber
-public static function getSubscribedEvents() {
-  return [
-    KernelEvents::REQUEST => ['onRequest', 100],
-  ];
 }
 ```
 
 ### 4. Security First
-- Never trust user input - always sanitize
-- Use parameterized database queries (never concatenate)
-- Check access permissions properly
-- Use `#markup` with `Xss::filterAdmin()` or `#plain_text`
-- Review OWASP top 10 for Drupal-specific risks
+- Validate input, use parameterized database queries, and enforce route and entity access at the relevant boundaries.
+- Use `#plain_text` for plain text, processed text with the intended text format for stored formatted content, and Twig autoescaping for template variables.
+- Use Form API or the appropriate CSRF requirement for state-changing routes. Give routes the narrowest permission that fits the operation.
+
+## PHP Namespaces and Discovery
+
+Drupal maps an enabled extension's `Drupal\<machine_name>\` namespace to its `src/` tree. For `my_module.info.yml` the machine name is `my_module`. Each namespace segment and class name must match the path and filename case. Put one autoloadable class per file and use explicit imports for classes and attributes. Use fully qualified names in YAML service and route definitions. Alias imports when two APIs share a short name.
+
+| Role | File relative to the extension | Class namespace |
+|---|---|---|
+| Controller route | `src/Controller/ExampleController.php` | `Drupal\my_module\Controller` |
+| Module hook | `src/Hook/ExampleHooks.php` | `Drupal\my_module\Hook` |
+| Theme hook | `src/Hook/ExampleThemeHooks.php` | `Drupal\my_theme\Hook` |
+| Block plugin | `src/Plugin/Block/ExampleBlock.php` | `Drupal\my_module\Plugin\Block` |
+| Entity bundle class | `src/Entity/Article.php` | `Drupal\my_module\Entity` |
+| Service | `src/Service/ExampleService.php` | `Drupal\my_module\Service` |
+| Kernel test | `tests/src/Kernel/ExampleTest.php` | `Drupal\Tests\my_module\Kernel` |
+
+Autoloading makes a class available to PHP. Drupal discovery also requires the path, attribute or registration expected by the feature. Check the installed core or contrib plugin manager for its actual plugin subdirectory and attribute class. Register ordinary services or use the project's service registration convention. After moving or renaming a class, update references and verify it through the router, plugin manager, container, or test runner after rebuilding caches.
 
 ## Testing Requirements
 
@@ -136,7 +125,7 @@ my_module/
 ### When to Write Each Type
 
 - **Unit tests**: Pure PHP logic, utility functions, data transformations
-- **Kernel tests**: Services, database queries, entity operations, hooks
+- **Kernel tests**: Services, database queries, entity operations, hooks, and HTTP assertions that fit the enabled modules and schemas. In Drupal 11.4+, use `Drupal\Tests\HttpKernelUiHelperTrait` for in-process HTTP requests when a full browser install is unnecessary. [HTTP kernel test helper](https://www.drupal.org/node/3502609)
 - **Functional tests**: Forms, controllers, access control, user flows
 - **FunctionalJS tests**: Dynamic forms, AJAX, JavaScript behaviors
 
@@ -157,9 +146,8 @@ my_module/
 ```
 my_module/
 ├── my_module.info.yml
-├── my_module.module           # Hooks only (keep thin)
 ├── my_module.services.yml     # Service definitions
-├── my_module.routing.yml      # Routes
+├── my_module.routing.yml      # Form and compatibility routes, when needed
 ├── my_module.permissions.yml  # Permissions
 ├── my_module.libraries.yml    # CSS/JS libraries
 ├── config/
@@ -167,14 +155,14 @@ my_module/
 │   ├── optional/              # Optional config (dependencies)
 │   └── schema/                # Config schema (REQUIRED for custom config)
 ├── src/
-│   ├── Controller/
+│   ├── Controller/            # Attributed routes on Drupal 11.4+
 │   ├── Form/
 │   ├── Plugin/
 │   │   ├── Block/
 │   │   └── Field/
 │   ├── Service/
 │   ├── EventSubscriber/
-│   └── Hook/                  # OOP hooks (Drupal 11+)
+│   └── Hook/                  # Object-oriented hook implementations
 ├── templates/                 # Twig templates
 └── tests/
     └── src/
@@ -193,29 +181,79 @@ services:
     arguments: ['@entity_type.manager', '@current_user', '@logger.factory']
 ```
 
-### Route with Permission
-```yaml
-my_module.page:
-  path: '/my-page'
-  defaults:
-    _controller: '\Drupal\my_module\Controller\MyController::content'
-    _title: 'My Page'
-  requirements:
-    _permission: 'access content'
-```
+### Controller Routes
 
-### Plugin (Block Example)
+For a new controller route on Drupal 11.4+, use `Symfony\Component\Routing\Attribute\Route` on the action in the module's `Controller` namespace. Use a module-prefixed name and a least-privilege permission declared in `my_module.permissions.yml`. Import the Symfony routing **attribute**, and wrap static titles in `TranslatableMarkup`.
+
 ```php
-#[Block(
-  id: "my_block",
-  admin_label: new TranslatableMarkup("My Block"),
-)]
-class MyBlock extends BlockBase implements ContainerFactoryPluginInterface {
-  // Always use ContainerFactoryPluginInterface for DI in plugins
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\my_module\Controller;
+
+use Drupal\Core\Controller\ControllerBase;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Symfony\Component\Routing\Attribute\Route;
+
+/**
+ * Displays the module's example page.
+ */
+final class ExampleController extends ControllerBase {
+
+  /**
+   * Builds the example page.
+   */
+  #[Route(
+    path: '/my-module/example',
+    name: 'my_module.example',
+    requirements: ['_permission' => 'access my_module example'],
+    defaults: ['_title' => new TranslatableMarkup('Example page')],
+    methods: ['GET'],
+  )]
+  public function page(): array {
+    return ['#markup' => $this->t('Welcome to the example page.')];
+  }
+
 }
 ```
 
-### Config Schema (Required!)
+Keep `*.routing.yml` for form routes using `_form` and for controller routes that must also work below 11.4. Use the entity route provider or route subscriber when generating or altering routes through those APIs. When converting YAML, preserve the route name, path, requirements, options, methods, and parameter conversion. Define each route in one place. Rebuild caches and verify that a permitted user can reach it and a user without the permission receives a denial. [Route attribute change record](https://www.drupal.org/node/3324758)
+
+### Plugin (Block Example)
+
+Put this plugin in `src/Plugin/Block/MyBlock.php`.
+
+```php
+<?php
+
+declare(strict_types=1);
+
+namespace Drupal\my_module\Plugin\Block;
+
+use Drupal\Core\Block\Attribute\Block;
+use Drupal\Core\Block\BlockBase;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+
+/**
+ * Displays a short example message.
+ */
+#[Block(id: 'my_block', admin_label: new TranslatableMarkup('My block'))]
+final class MyBlock extends BlockBase {
+
+  /**
+   * {@inheritdoc}
+   */
+  public function build(): array {
+    return ['#markup' => $this->t('Example block')];
+  }
+
+}
+```
+
+### Configuration Schema
+
+Define typed schema for custom configuration. For simple settings forms, use `ConfigFormBase` with `#config_target` and schema constraints. Call `parent::buildForm()` to wire default values, validation, and saving. Put fresh-install defaults in `config/install/`. Provide an update path when changing settings already installed on existing sites. [Simple configuration form change record](https://www.drupal.org/node/3373502)
 ```yaml
 # config/schema/my_module.schema.yml
 my_module.settings:
@@ -228,7 +266,15 @@ my_module.settings:
     limit:
       type: integer
       label: 'Limit'
+      constraints:
+        Range:
+          min: 1
+          max: 100
 ```
+
+### Entity Bundle Classes
+
+On Drupal 11.4+, import `Drupal\Core\Entity\Attribute\Bundle` and use it on a class under the module's `Entity` namespace when you need bundle-specific logic. For example, a class extending `Drupal\node\Entity\Node` can use `#[Bundle(entityType: 'node', bundle: 'article')]`. Declare the extension dependency, and provide the `article` node type through configuration or a recipe if the project needs it. A node bundle class is discovered only for an existing node type. Use the bundle info hook on older supported versions and coordinate ownership if several modules modify the same bundle. [Bundle attribute change record](https://www.drupal.org/node/3574891)
 
 ## Database Queries
 
@@ -248,18 +294,19 @@ $result = $this->database->query("SELECT * FROM node WHERE type = '$type'");
 
 ## Cache Metadata
 
-**Always add cache metadata to render arrays:**
+Attach cacheability that reflects the data and conditions the output depends on. Tags express invalidation, contexts express variation, and max-age expresses time limits. Prefer deriving metadata from entities, config objects, and access results rather than copying example tags or adding fixed expiry times.
 
 ```php
-$build['content'] = [
-  '#markup' => $content,
-  '#cache' => [
-    'tags' => ['node_list', 'user:' . $uid],
-    'contexts' => ['user.permissions', 'url.query_args'],
-    'max-age' => 3600,
-  ],
-];
+use Drupal\Core\Cache\CacheableMetadata;
+
+$access = $node->access('view', $account, TRUE);
+$build = ['#plain_text' => $access->isAllowed() ? $node->label() : ''];
+CacheableMetadata::createFromObject($node)
+  ->addCacheableDependency($access)
+  ->applyTo($build);
 ```
+
+Preserve the cacheability of denied and neutral access results as well. Return a cacheable `AccessResultInterface` from custom route access callbacks. Where practical, test the second request with a warmed cache and a different permission or entity access outcome.
 
 ### Cache Tag Conventions
 - `node:123` - specific node
@@ -413,7 +460,7 @@ drush generate service
 
 # Generate a hook implementation
 drush generate hook
-# Creates hook in .module file or OOP hook class (D11)
+# Review discovery and support for the installed Drupal version.
 
 # Generate an event subscriber
 drush generate event-subscriber
@@ -724,6 +771,8 @@ drush field:create          # Create field (fc is alias)
 drush entity:create         # Create entity content
 ```
 
+Drupal 11.4 introduced the experimental `vendor/bin/dr` CLI. Use `vendor/bin/dr list` to check the installed commands and keep the project's existing Drush workflow for routine development. For an opt-in core CLI command, put a class under `Drupal\my_module\Command` in `src/Command/` and import `Symfony\Component\Console\Attribute\AsCommand`. Use a command name such as `my-module:greet`. Check the core CLI API for the target version before relying on it for automation. [Core CLI change record](https://www.drupal.org/node/3584928)
+
 ## Translation
 
 **Every user-facing string must go through Drupal's translation API. Never output raw strings.**
@@ -768,11 +817,10 @@ return ['#markup' => $this->t('Submit form')];
 
 ## Twig Best Practices
 
-- Variables are auto-escaped (no need for `|escape`)
-- Use `{% trans %}` for translatable strings
-- Use `attach_library` for CSS/JS, never inline
-- Enable Twig debugging in development
-- Use `{{ dump(variable) }}` for debugging
+- Rely on autoescaping for text variables. Pass render arrays and Drupal attributes through Twig so rendering and cacheability are preserved.
+- Use `{% trans %}` for translatable strings and libraries for CSS and JavaScript. Consider Single-Directory Components for reusable UI.
+- Drupal 11.4 adds Twig's `html_attr()`, `html_classes()`, and `html_cva()` helpers. Check the site's core version before using them in shared themes. [Drupal 11.4 release notes](https://www.drupal.org/project/drupal/releases/11.4.0)
+- Enable Twig debugging and use `{{ dump(variable) }}` in development.
 
 ```twig
 {# Correct - uses translation #}
@@ -781,8 +829,8 @@ return ['#markup' => $this->t('Submit form')];
 {# Attach library #}
 {{ attach_library('my_module/my-library') }}
 
-{# Safe markup (already sanitized) #}
-{{ content|raw }}
+{# Render Drupal's structured content. #}
+{{ content }}
 ```
 
 ## Before You Code Checklist
@@ -795,62 +843,16 @@ return ['#markup' => $this->t('Submit form')];
 6. [ ] Defined config schema for any custom config?
 7. [ ] Using dependency injection (no static calls)?
 
-## Drupal 10 to 11 Compatibility
+## Supporting Older Core Versions
 
-### Key Differences
+| Feature | Modern floor | Compatibility approach |
+|---|---|---|
+| Controller route and entity bundle attributes | 11.4 | Use YAML controller routes and the bundle info hook. |
+| Theme OOP hooks | 11.3 | Use procedural theme hooks where needed and verify any `#[LegacyHook]` bridge on both versions. |
+| Module OOP hooks | 11.1, with expanded support in 11.2 | Use procedural hooks or a tested `#[LegacyHook]` bridge for the particular hook. |
+| Plugin attributes and autowiring | Depends on the plugin manager and base class | Check the plugin type's discovery and construction APIs on the minimum supported core. |
 
-| Feature | Drupal 10 | Drupal 11 |
-|---------|-----------|-----------|
-| PHP Version | 8.1+ | 8.3+ |
-| Symfony | 6.x | 7.x |
-| Hooks | Procedural or OOP | OOP preferred (attributes) |
-| Annotations | Supported | Deprecated (use attributes) |
-| jQuery | Included | Optional |
-
-### Writing Compatible Code (D10.3+ and D11)
-
-**Use PHP attributes for plugins** (works in D10.2+, required style for D11):
-
-```php
-#[Block(
-  id: 'my_block',
-  admin_label: new TranslatableMarkup('My Block'),
-)]
-class MyBlock extends BlockBase {}
-```
-
-**Use OOP hooks** (D10.3+):
-
-```php
-// Modern OOP hooks (D10.3+)
-// src/Hook/MyModuleHooks.php
-namespace Drupal\my_module\Hook;
-
-use Drupal\Core\Hook\Attribute\Hook;
-
-final class MyModuleHooks {
-
-  #[Hook('form_alter')]
-  public function formAlter(&$form, FormStateInterface $form_state, $form_id): void {
-    // ...
-  }
-
-  #[Hook('node_presave')]
-  public function nodePresave(NodeInterface $node): void {
-    // ...
-  }
-
-}
-```
-
-Register hooks class in services.yml:
-```yaml
-services:
-  Drupal\my_module\Hook\MyModuleHooks:
-    autowire: true
-```
-
-**Procedural hooks still work** but should be in `.module` file only for backward compatibility.
+Test the advertised range, including the oldest supported minor. Confirm that any compatibility hook runs once. [Drupal 11.2 hook changes](https://www.drupal.org/blog/drupal-11-2-0)
 
 ### Deprecated APIs to Avoid
 
@@ -877,42 +879,27 @@ drupal_render()                // Use renderer service
 ### info.yml Compatibility
 
 ```yaml
-# Support both D10 and D11
-core_version_requirement: ^10.3 || ^11
-
-# D11 only
-core_version_requirement: ^11
+# Default for a new module using Drupal 11.4 APIs.
+core_version_requirement: ^11.4
 ```
+
+Use the actual minimum version for shared extensions, and keep the constraint accurate when adding a version-specific API.
 
 ### Recipes (D10.3+)
 
-Drupal Recipes provide reusable configuration packages:
+Use recipes for reusable site configuration and modules for custom runtime features. Confirm the selected recipe provides the content types and config you expect.
 
 ```bash
-# Apply a recipe
+# Run from the Composer project root. The recipe path is relative to the webroot.
+vendor/bin/dr recipe:apply core/recipes/standard
+
+# On older core, run the legacy command from the webroot.
 php core/scripts/drupal recipe core/recipes/standard
-
-# Community recipes
-composer require drupal/recipe_name
-php core/scripts/drupal recipe recipes/contrib/recipe_name
 ```
-
-When to use Recipes vs Modules:
-- **Recipes**: Configuration-only, site building, content types, views
-- **Modules**: Custom PHP code, new functionality, APIs
 
 ### Testing Compatibility
 
-```bash
-# Test against both versions in CI
-jobs:
-  test-d10:
-    env:
-      DRUPAL_CORE: ^10.3
-  test-d11:
-    env:
-      DRUPAL_CORE: ^11
-```
+Run tests on the lowest supported core minor and the latest stable supported core. Check deprecations against the version the site will upgrade to.
 
 ### Migration Planning
 
@@ -1073,8 +1060,8 @@ Context:
 ## Module Context
 - Module name: my_custom_module
 - Module path: modules/custom/my_custom_module
-- Drupal version: 10.3+ / 11
-- PHP version: 8.2+
+- Drupal version: 11.4+
+- PHP version: 8.3 minimum, 8.4 recommended
 
 ## Requirements
 - [Specific requirement 1]
@@ -1106,8 +1093,8 @@ Create a block that displays recent articles with a configurable limit.
 ## Module Context
 - Module name: my_articles
 - Module path: modules/custom/my_articles
-- Drupal version: 10.3+
-- PHP version: 8.2+
+- Drupal version: 11.4+
+- PHP version: 8.3 minimum, 8.4 recommended
 
 ## Requirements
 - Display recent article nodes (type: article)
@@ -1119,7 +1106,7 @@ Create a block that displays recent articles with a configurable limit.
 ## Code Standards
 - Use #[Block] attribute (not annotation)
 - Inject entity_type.manager and date.formatter
-- Use ContainerFactoryPluginInterface
+- Check whether the plugin base supports autowiring or needs an explicit factory
 - Include config schema
 
 ## Similar Files
@@ -1343,7 +1330,7 @@ drush ws --severity=error --count=20
 
 - [Drupal Testing Types](https://www.drupal.org/docs/develop/automated-testing/types-of-tests)
 - [Services and Dependency Injection](https://www.drupal.org/docs/drupal-apis/services-and-dependency-injection)
-- [Hooks vs Events](https://www.specbee.com/blogs/hooks-vs-events-in-drupal-making-informed-choice)
+- [Drupal 11.4 release overview](https://www.drupal.org/blog/drupal-11-4-0)
 - [PHPUnit in Drupal](https://www.drupal.org/docs/develop/automated-testing/phpunit-in-drupal)
 - [Drupal 11 Readiness](https://www.drupal.org/docs/upgrading-drupal/how-to-prepare-your-drupal-7-or-8-site-for-drupal-9/deprecation-checking-and-correction-tools)
 - [OOP Hooks](https://www.drupal.org/docs/develop/creating-modules/implementing-hooks-in-drupal-11)

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ## [Unreleased]
 
+### Changed
+
+- Default the expert skill, module scaffold, and reviewer to Drupal 11.4+ with version-aware guidance for older core. Use attributes for controller routes and keep YAML for form routes and older controller compatibility.
+- Cover class namespaces and discovery, constructor autowiring, module and theme hooks, bundle classes, typed settings forms, cacheability, and kernel HTTP tests.
+- Document installation from the Favorite Agency fork with agr for skills and direct copies for Claude Code agents and commands.
+
 ## [0.2.0] - 2026-04-22
 
 ### Added

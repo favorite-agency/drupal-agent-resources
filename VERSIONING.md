@@ -41,7 +41,7 @@ Each release should be tracked in [ROADMAP.md](ROADMAP.md) and associated with a
 Before tagging a release, verify:
 
 - [ ] All new resources have valid YAML frontmatter (`name`, `description` at minimum)
-- [ ] Code examples use PHP 8.2+ syntax (constructor promotion, typed properties)
+- [ ] Code examples use PHP syntax compatible with the stated baseline (PHP 8.3 for Drupal 11.4)
 - [ ] Code examples use PHP attributes, not annotations
 - [ ] No `\Drupal::service()` in class-based code examples (dependency injection required)
 - [ ] CI validation workflow passes (`validate.yml`)
@@ -102,7 +102,7 @@ A patch release is warranted when:
 All releases must meet the standards defined in CLAUDE.md and the following additional criteria:
 
 ### Code Examples
-- PHP 8.2+ syntax with constructor property promotion and typed properties
+- PHP syntax compatible with the stated baseline (PHP 8.3 for Drupal 11.4) with constructor property promotion and typed properties
 - PHP attributes for all plugin examples (`#[Block(...)]`, not `@Block`)
 - Dependency injection in all class-based examples
 - Config schema for any custom configuration examples
@@ -117,7 +117,7 @@ All releases must meet the standards defined in CLAUDE.md and the following addi
 ### Validation
 - YAML frontmatter validates via CI (`validate.yml`)
 - Code examples are syntactically correct
-- Installation tested via `agr add madsnorgaard/<resource>`
+- Skills tested via `agr add favorite-agency/drupal-agent-resources/<skill>`. Review Claude Code agent and command copy instructions in the README.
 
 ## Branching Strategy
 

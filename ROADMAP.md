@@ -6,10 +6,11 @@ This document outlines planned improvements and new resources for the drupal-age
 
 ### Existing Resources
 
-**Skills (5):**
-- `drupal-expert` - Comprehensive D10/11 development
+**Skills (6):**
+- `drupal-expert` - Drupal 11.4+ development with version-aware fallbacks
 - `drupal-security` - Security patterns and vulnerability prevention
 - `drupal-migration` - Migrate API and D7-to-D11 migrations
+- `drupal-commerce-9-to-10` - Legacy Commerce upgrade runbook
 - `ddev-expert` - DDEV local development
 - `docker-local` - Custom Docker Compose setups
 
@@ -194,7 +195,7 @@ class EntityId {
 - [ ] Custom theme still uses jQuery for AJAX
 
 ## Warnings
-- [ ] PHP 8.2 supported but PHP 8.3+ recommended for D11
+- [ ] Upgrade PHP to at least 8.3 before moving to Drupal 11
 - [ ] 3 deprecated function calls in custom modules
 - [ ] CKEditor 4 fields need migration path planning
 
@@ -951,7 +952,7 @@ function myothermodule_mymodule_data_alter(&$data, $context) {
 All new resources must meet these standards:
 
 ### Code Examples
-- ✓ PHP 8.2+ syntax (constructor promotion, typed properties)
+- ✓ PHP syntax matches the supported minimum (8.3 for Drupal 11.4 examples)
 - ✓ Attributes not annotations (D11 standard)
 - ✓ Dependency injection (no `\Drupal::service()` in classes)
 - ✓ Proper error handling and logging

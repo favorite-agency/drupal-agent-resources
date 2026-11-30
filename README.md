@@ -1,6 +1,6 @@
 # Drupal Agent Resources
 
-Reusable Claude Code resources for Drupal 10/11 development with DDEV and Docker-based local environments.
+Reusable agent resources for Drupal 11.4+ site development with DDEV or Docker. This is the Favorite Agency fork of [Mads Nørgaard’s Drupal Agent Resources](https://github.com/madsnorgaard/drupal-agent-resources).
 
 Built on the [agent-resources](https://github.com/kasperjunge/agent-resources) package manager by Kasper Junge.
 
@@ -12,49 +12,32 @@ This project aims to set a high standard for how AI coding agents interact with 
 
 ## Installation
 
-Install resources with a single command using `agr` (auto-detects resource type):
+Install skills with `agr` from your project directory. These commands were verified with `agr` 0.8.4.
 
 ```bash
-# Skills
-agr add madsnorgaard/drupal-agent-resources/drupal-expert
-agr add madsnorgaard/drupal-agent-resources/drupal-security
-agr add madsnorgaard/drupal-agent-resources/drupal-migration
-agr add madsnorgaard/drupal-agent-resources/drupal-commerce-9-to-10
-agr add madsnorgaard/drupal-agent-resources/ddev-expert
-agr add madsnorgaard/drupal-agent-resources/docker-local
-
-# Agents
-agr add madsnorgaard/drupal-agent-resources/drupal-reviewer
-
-# Commands
-agr add madsnorgaard/drupal-agent-resources/drush-check
-agr add madsnorgaard/drupal-agent-resources/module-scaffold
-agr add madsnorgaard/drupal-agent-resources/config-export
-agr add madsnorgaard/drupal-agent-resources/security-audit
-agr add madsnorgaard/drupal-agent-resources/performance-check
-```
-
-### Quick Start
-
-```bash
-# Install agr via uv
 uv tool install agr
 
-# Add a resource (type auto-detected)
-agr add madsnorgaard/drupal-agent-resources/drupal-expert
+agr add favorite-agency/drupal-agent-resources/drupal-expert
+agr add favorite-agency/drupal-agent-resources/drupal-security
+agr add favorite-agency/drupal-agent-resources/drupal-migration
+agr add favorite-agency/drupal-agent-resources/drupal-commerce-9-to-10
+agr add favorite-agency/drupal-agent-resources/ddev-expert
+agr add favorite-agency/drupal-agent-resources/docker-local
 
-# Or try temporarily without installing
-agrx madsnorgaard/drupal-agent-resources/drupal-expert
-
-# Remove a resource
-agr remove drupal-expert
-
-# List installed resources
 agr list
-
-# Update an already-installed resource to the latest version
-agr add madsnorgaard/drupal-agent-resources/drupal-expert --overwrite
+agr upgrade drupal-expert
 ```
+
+For Claude Code agents and slash commands, copy the files you want into the corresponding project directories. Run these commands from your project root and choose a clone directory outside the project.
+
+```bash
+git clone https://github.com/favorite-agency/drupal-agent-resources.git ../drupal-agent-resources
+mkdir -p .claude/agents .claude/commands
+cp -i ../drupal-agent-resources/.claude/agents/drupal-reviewer.md .claude/agents/
+cp -i ../drupal-agent-resources/.claude/commands/module-scaffold.md .claude/commands/
+```
+
+Use the same copy step for the other commands listed below. See the [agr documentation](https://computerlovetech.github.io/agr/docs/) for skill installation and tool configuration.
 
 ## Linux/WSL Installation
 
@@ -149,7 +132,7 @@ source ~/.bashrc
 
 | Skill | Description |
 |-------|-------------|
-| `drupal-expert` | Drupal 10/11 development - modules, themes, services, hooks, D10/D11 compatibility |
+| `drupal-expert` | Drupal 11.4+ development with version-aware guidance for older projects |
 | `drupal-security` | Security expertise - auto-warns about XSS, SQL injection, access bypass while coding |
 | `drupal-migration` | Migration expertise - D7-to-D10, CSV imports, custom source/process plugins |
 | `drupal-commerce-9-to-10` | Commerce D9→D10 upgrades - runbook, Commerce/Stripe blocker recipes, schema recovery |
@@ -174,7 +157,7 @@ source ~/.bashrc
 
 ## Usage Examples
 
-After installing the `drupal-expert` skill, Claude automatically applies Drupal best practices when you work on Drupal code - dependency injection, proper hooks, cache metadata, and more.
+The `drupal-expert` skill covers controller attributes, PSR-4 class discovery, dependency injection, hooks, configuration, cacheability, and testing.
 
 After installing the `drupal-reviewer` agent, Claude uses it to review your code for security issues, coding standards violations, and performance problems.
 
@@ -184,23 +167,11 @@ Commands are invoked with a slash:
 /security-audit modules/custom/
 ```
 
-## Target Environment
+## Target environment
 
-These resources assume:
-- Drupal 10.3+ or Drupal 11
-- PHP 8.2+
-- Composer-based project structure
-- Configuration management (config sync directory)
-- Either DDEV or custom Docker Compose for local development
+New site work defaults to Drupal 11.4+, with PHP 8.3 as the 11.4 minimum and PHP 8.4 recommended. The resources use the project's Composer constraints, lockfile, and PHP platform to choose compatible patterns. For example, a controller can use Symfony’s `#[Route]` on 11.4+ and a YAML route when the module must also run on older core. Config form routes continue to use YAML. [PHP requirements](https://www.drupal.org/docs/getting-started/system-requirements/php-requirements) · [Controller routing change record](https://www.drupal.org/node/3324758)
 
-## Coding Standards
-
-All generated code follows:
-- Drupal coding standards (phpcs with drupal/coder)
-- PSR-4 autoloading
-- Dependency injection (no static `\Drupal::service()` calls)
-- PHP 8.2+ features (constructor property promotion, typed properties)
-- PHP attributes for plugins (Drupal 11 style)
+Examples follow Drupal coding standards, use case-exact PSR-4 namespaces and discovery paths, and favor constructor injection, supported attributes, and typed configuration.
 
 ## Contributing
 
@@ -210,7 +181,7 @@ Add new resources by creating files in:
 - `.claude/agents/<agent-name>.md` - For agents
 - `.claude/commands/<command-name>.md` - For slash commands
 
-Push to GitHub and they're immediately available via `agr add`.
+Once changes land on the default branch, skills are available via `agr add` and Claude Code agents and commands are available to copy.
 
 ## Versioning & Releases
 
