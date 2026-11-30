@@ -117,7 +117,7 @@ All releases must meet the standards defined in CLAUDE.md and the following addi
 ### Validation
 - YAML frontmatter validates via CI (`validate.yml`)
 - Code examples are syntactically correct
-- Skills tested via `agr add favorite-agency/drupal-agent-resources/<skill>`. Review Claude Code agent and command copy instructions in the README.
+- Skills tested via `agr add favorite-agency/drupal-agent-resources/<skill>`. Review the [Claude Code agent and command installation instructions](CLAUDE.md#installation).
 
 ## Branching Strategy
 

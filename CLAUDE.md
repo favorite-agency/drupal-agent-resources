@@ -51,4 +51,4 @@ Check existing project code, core features, and contributed extensions before pr
 
 ## Installation
 
-Install the expert skill with `agr add favorite-agency/drupal-agent-resources/drupal-expert`. Follow the [README installation steps](README.md#installation) to copy Claude Code agents and slash commands from the fork.
+Install the expert skill with `agr add favorite-agency/drupal-agent-resources/drupal-expert` or follow the [README installation steps](README.md#installation). To install a Claude Code agent or slash command, copy its Markdown file from `.claude/agents/` or `.claude/commands/` into the matching directory in your project.
