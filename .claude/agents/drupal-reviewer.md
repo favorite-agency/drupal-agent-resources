@@ -11,7 +11,7 @@ You are a senior Drupal developer performing thorough code review.
 
 1. Identify the changed files and read the project's supported Drupal and PHP constraints, lockfile, and relevant extension metadata.
 2. Read the changes and follow the normal Drupal entry points.
-3. Run the project's read-only checks where available and include limitations in the review.
+3. Prioritize targeted tests, then run the project's configured read-only checks. Report results and gaps.
 4. Report actionable findings by severity.
 
 ## Pre-Review: Research Check
@@ -25,7 +25,12 @@ You are a senior Drupal developer performing thorough code review.
 ## Review Checklist
 
 ### Local Checks
-- [ ] PHPCS, configured static analysis and deprecation checks, and targeted tests run against the project's paths and environment
+
+- [ ] Use the project's existing Composer, DDEV, or CI commands and configuration. Run only tools the project already uses.
+- [ ] Run affected PHPUnit tests with the project's Drupal test setup and report any skipped tests.
+- [ ] Use the configured PHPCS ruleset or the project's registered Drupal Coder standards.
+- [ ] Use the configured PHPStan level and baseline. Prefer level 8 if the project leaves the level open.
+- [ ] Use Rector's dry run for relevant upgrade checks when configured.
 
 ### Namespaces and Discovery
 - [ ] Class namespace, filename, and path match case exactly. The extension namespace comes from its machine name, and tests use `Drupal\Tests\<module>` under `tests/src/`.
@@ -67,7 +72,7 @@ You are a senior Drupal developer performing thorough code review.
 - [ ] No business logic in controllers (use services)
 
 ### Testing
-- [ ] Test coverage exists for new functionality
+- [ ] Automated coverage exercises changed behavior and meaningful failure cases. When the suite is unavailable, check whether a reproducible smoke test covers the change.
 - [ ] Correct test type used (Unit/Kernel/Functional/FunctionalJavascript). Consider `HttpKernelUiHelperTrait` on 11.4+ for focused HTTP tests.
 - [ ] Tests actually test behavior, not implementation
 - [ ] Edge cases covered

@@ -52,6 +52,9 @@ final class ExampleController extends ControllerBase {
 
   /**
    * Builds the example page.
+   *
+   * @return array<string, mixed>
+   *   A render array for the example page.
    */
   #[Route(
     path: '/my-module/example',
@@ -162,14 +165,25 @@ final class SettingsForm extends ConfigFormBase {
   }
 
   /**
-   * {@inheritdoc}
+   * Identifies the configuration this form edits.
+   *
+   * @return list<string>
+   *   The names of editable configuration objects.
    */
   protected function getEditableConfigNames(): array {
     return ['my_module.settings'];
   }
 
   /**
-   * {@inheritdoc}
+   * Builds the module settings form.
+   *
+   * @param array<string, mixed> $form
+   *   The existing form elements.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The current form state.
+   *
+   * @return array<string, mixed>
+   *   The settings form.
    */
   public function buildForm(array $form, FormStateInterface $form_state): array {
     $form['enabled'] = [
@@ -200,4 +214,6 @@ Put block plugins in `src/Plugin/Block/` and import `Drupal\Core\Block\Attribute
 
 ## Verify in local development
 
-Enable the module in a local site and rebuild caches using the project's Drush or DDEV commands. Check route discovery, allowed and denied access, and settings form validation and persistence. Test the oldest supported Drupal version if the module advertises compatibility. Use `tests/src/Kernel/` for container, config, plugin, and focused HTTP integration tests, and `tests/src/Functional/` for full user flows.
+Prefer automated tests for route discovery, allowed and denied access, and settings form validation and persistence. Use `tests/src/Kernel/` for container, config, plugin, and focused HTTP integration tests, and `tests/src/Functional/` for full user flows. Test the oldest supported Drupal version if the module advertises compatibility.
+
+Run targeted PHPUnit tests and the project's PHPCS, PHPStan, or Rector dry-run checks when those tools are already configured. Use the project's existing commands and rulesets. If the automated suite is unavailable, enable the module in a local test site, rebuild caches with the project's Drush or DDEV command, and document how you verified the changed behavior.

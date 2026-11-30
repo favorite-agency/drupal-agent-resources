@@ -173,12 +173,11 @@ For deeper analysis, recommend:
 drush en security_review
 drush security:review
 
-# PHP CodeSniffer with security sniffs
-./vendor/bin/phpcs --standard=Drupal,DrupalPractice modules/custom/
-
 # Composer audit
 composer audit
 ```
+
+If the project uses PHPCS, use its configured ruleset on the files under review. For projects that use Drupal Coder directly, use the registered `Drupal` and `DrupalPractice` standards.
 
 ## Post-Audit Actions
 

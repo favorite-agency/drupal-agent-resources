@@ -33,7 +33,7 @@ Search on [drupal.org/project/project_module](https://www.drupal.org/project/pro
 
 ### 1. Follow Drupal Coding Standards
 - Match the namespace and PSR-4 path exactly
-- Use PHPCS with Drupal/DrupalPractice standards
+- Follow Drupal coding standards and the project's PHPCS ruleset when it uses PHPCS
 - Proper docblock comments on all functions and classes
 - Use `t()` for all user-facing strings with proper placeholders:
   - `@variable` - sanitized text
@@ -99,46 +99,61 @@ Drupal maps an enabled extension's `Drupal\<machine_name>\` namespace to its `sr
 
 Autoloading makes a class available to PHP. Drupal discovery also requires the path, attribute or registration expected by the feature. Check the installed core or contrib plugin manager for its actual plugin subdirectory and attribute class. Register ordinary services or use the project's service registration convention. After moving or renaming a class, update references and verify it through the router, plugin manager, container, or test runner after rebuilding caches.
 
-## Testing Requirements
+## Testing and Quality Checks
 
-**Tests are not optional for production code.**
+Prefer automated tests for behavior changes. Extend the nearest existing suite and cover the changed behavior and its meaningful failure cases. For a bug fix, run a regression test against the old behavior where practical, then rerun it after the fix. Start with the smallest test that exercises the real entry point and run the affected suite before handing off.
 
-### Test Types (Choose Appropriately)
+| Test type | Drupal base class | Use when |
+|---|---|---|
+| Unit | `UnitTestCase` | Isolated PHP logic and data transformations |
+| Kernel | `KernelTestBase` | Services, entities, configuration, hooks, and container integration |
+| Functional | `BrowserTestBase` | Full request, permission, and form workflows |
+| Functional JavaScript | `WebDriverTestBase` | Behaviors that depend on browser JavaScript or AJAX |
 
-| Type | Base Class | Use When |
-|------|------------|----------|
-| Unit | `UnitTestCase` | Testing isolated logic, no Drupal dependencies |
-| Kernel | `KernelTestBase` | Testing services, entities, with minimal Drupal |
-| Functional | `BrowserTestBase` | Testing user workflows, page interactions |
-| FunctionalJS | `WebDriverTestBase` | Testing JavaScript/AJAX functionality |
+Follow the existing test layout under `tests/src/Unit/`, `Kernel/`, `Functional/`, or `FunctionalJavascript/`. For focused HTTP assertions on Drupal 11.4+, consider `Drupal\Tests\HttpKernelUiHelperTrait` in a kernel test. Use a browser test when the workflow needs a full site or real browser behavior. [Drupal test types](https://www.drupal.org/docs/develop/automated-testing/types-of-tests) · [HTTP kernel test helper](https://www.drupal.org/node/3502609)
 
-### Test File Location
-```
-my_module/
-└── tests/
-    └── src/
-        ├── Unit/           # Fast, isolated tests
-        ├── Kernel/         # Service/entity tests
-        └── Functional/     # Full browser tests
-```
+### Use the project's toolchain
 
-### When to Write Each Type
+Find the configured commands in project docs, Composer scripts, DDEV commands, and CI. Use the project's locked development dependencies, rulesets, and test environment. Run each tool only when the project already uses it, including tools configured through CI. Keep existing dependencies, configurations, and baselines intact. If a tool or test service is unavailable, run the checks that are available and record what was skipped. When an automated suite cannot run, verify the changed behavior with a reproducible smoke test where possible.
 
-- **Unit tests**: Pure PHP logic, utility functions, data transformations
-- **Kernel tests**: Services, database queries, entity operations, hooks, and HTTP assertions that fit the enabled modules and schemas. In Drupal 11.4+, use `Drupal\Tests\HttpKernelUiHelperTrait` for in-process HTTP requests when a full browser install is unnecessary. [HTTP kernel test helper](https://www.drupal.org/node/3502609)
-- **Functional tests**: Forms, controllers, access control, user flows
-- **FunctionalJS tests**: Dynamic forms, AJAX, JavaScript behaviors
+The commands below are examples for a Composer project with a `web/` docroot. Substitute the actual paths and use the project wrapper, such as `ddev exec`, when CI uses it.
 
-### Running Tests
+### PHPUnit
+
+Use the project's `phpunit.xml` or `phpunit.xml.dist` and PHPUnit version. Drupal's `drupal/core-dev` supplies compatible test dependencies when the project declares it. Use Drupal core's `core/phpunit.xml.dist` and `core/tests/bootstrap.php` as references for the existing setup. Kernel tests need a dedicated test database (`SIMPLETEST_DB`). Functional tests also need a reachable test site (`SIMPLETEST_BASE_URL`) and a writable browser output directory. JavaScript tests also need the project's WebDriver (`MINK_DRIVER_ARGS_WEBDRIVER`). [Running Drupal PHPUnit tests](https://www.drupal.org/docs/develop/automated-testing/phpunit-in-drupal/running-phpunit-tests)
+
 ```bash
-# Run specific test
-./vendor/bin/phpunit modules/custom/my_module/tests/src/Unit/MyTest.php
+vendor/bin/phpunit -c phpunit.xml web/modules/custom/my_module/tests/src/Kernel/MyTest.php
+vendor/bin/phpunit -c phpunit.xml web/modules/custom/my_module/tests
+```
 
-# Run all module tests
-./vendor/bin/phpunit modules/custom/my_module
+### PHPCS with Drupal Coder
 
-# Run with coverage
-./vendor/bin/phpunit --coverage-html coverage modules/custom/my_module
+Use the project's PHPCS ruleset, such as `phpcs.xml` or `phpcs.xml.dist`. When PHPCS and `drupal/coder` are already in use and the project relies on the default Drupal standards, verify `Drupal` and `DrupalPractice` are registered with `vendor/bin/phpcs -i`. Keep any project-specific rules and file exclusions. Apply `phpcbf` only when requested or part of the project's workflow, and scope it to the changed files. [Drupal Coder](https://www.drupal.org/project/coder) · [Drupal.org PHPCS configuration](https://www.drupal.org/docs/develop/git/using-gitlab-to-contribute-to-drupal/using-coder-and-php_codesniffer-in-gitlab-ci)
+
+```bash
+# When the project has a PHPCS ruleset.
+vendor/bin/phpcs --standard=phpcs.xml web/modules/custom/my_module
+# When the project uses the registered Drupal Coder standards directly.
+vendor/bin/phpcs --standard=Drupal,DrupalPractice web/modules/custom/my_module
+```
+
+### PHPStan
+
+Use the project's `phpstan.neon` or `phpstan.neon.dist`, including any configured `mglaman/phpstan-drupal` and deprecation rules. Honor the project's chosen level and baseline. Prefer level 8 for the affected code when a project already uses PHPStan and leaves the level open. For core development, follow `core/phpstan.neon.dist`. For contrib using Drupal.org's GitLab templates, follow the PHPStan job's active config and core version. [PHPStan in Drupal core](https://www.drupal.org/docs/develop/development-tools/phpstan/phpstan-in-drupal-core) · [PHPStan rule levels](https://phpstan.org/user-guide/rule-levels) · [Drupal.org GitLab templates](https://www.drupal.org/project/gitlab_templates)
+
+```bash
+vendor/bin/phpstan analyse -c phpstan.neon web/modules/custom/my_module
+# If the project leaves the analysis level open:
+vendor/bin/phpstan analyse -c phpstan.neon --level=8 web/modules/custom/my_module
+```
+
+### Rector
+
+When Rector is configured, use the project's `rector.php` and its `palantirnet/drupal-rector` rules for the target Drupal version if configured. Start with a dry run scoped to the affected custom code. Review proposed changes and rerun the affected tests after applying any changes. [Drupal Rector](https://github.com/palantirnet/drupal-rector)
+
+```bash
+vendor/bin/rector process --config rector.php --dry-run web/modules/custom/my_module
 ```
 
 ## Module Structure
@@ -203,6 +218,9 @@ final class ExampleController extends ControllerBase {
 
   /**
    * Builds the example page.
+   *
+   * @return array<string, mixed>
+   *   A render array for the example page.
    */
   #[Route(
     path: '/my-module/example',
@@ -868,13 +886,7 @@ drupal_render()                // Use renderer service
 
 ### Check Deprecations
 
-```bash
-# Run deprecation checks
-./vendor/bin/drupal-check modules/custom/
-
-# Or with PHPStan
-./vendor/bin/phpstan analyze modules/custom/ --level=5
-```
+Use the project's existing PHPStan deprecation rules, Drupal Rector dry run, or upgrade checks against the target Drupal version. Review change records and exercise the affected code with the site's tests.
 
 ### info.yml Compatibility
 
@@ -904,77 +916,11 @@ Run tests on the lowest supported core minor and the latest stable supported cor
 ### Migration Planning
 
 Before upgrading D10 → D11:
-1. Run `drupal-check` for deprecations
+1. Run the project's configured deprecation checks
 2. Update all contrib modules to D11-compatible versions
 3. Convert annotations to attributes
 4. Consider moving hooks to OOP style
 5. Test thoroughly in staging environment
-
-## Pre-Commit Checks
-
-**CRITICAL: Always run these checks locally BEFORE committing or pushing code.**
-
-CI pipeline failures are embarrassing and waste time. Catch issues locally first.
-
-### Required: Coding Standards (PHPCS)
-
-```bash
-# Check for coding standard violations
-./vendor/bin/phpcs -p --colors modules/custom/
-
-# Auto-fix what can be fixed
-./vendor/bin/phpcbf modules/custom/
-
-# Check specific file
-./vendor/bin/phpcs path/to/MyClass.php
-```
-
-**Common PHPCS errors to watch for:**
-- Missing trailing commas in multi-line function declarations
-- Nullable parameters without `?` type hint
-- Missing docblocks
-- Incorrect spacing/indentation
-
-### DDEV Shortcut
-
-```bash
-# Run inside DDEV
-ddev exec ./vendor/bin/phpcs -p modules/custom/
-ddev exec ./vendor/bin/phpcbf modules/custom/
-```
-
-### Recommended: Full Pre-Commit Checklist
-
-```bash
-# 1. Coding standards
-./vendor/bin/phpcs -p modules/custom/
-
-# 2. Static analysis (if configured)
-./vendor/bin/phpstan analyze modules/custom/
-
-# 3. Deprecation checks
-./vendor/bin/drupal-check modules/custom/
-
-# 4. Run tests
-./vendor/bin/phpunit modules/custom/my_module/tests/
-```
-
-### Git Pre-Commit Hook (Optional)
-
-Create `.git/hooks/pre-commit`:
-```bash
-#!/bin/bash
-./vendor/bin/phpcs --standard=Drupal,DrupalPractice modules/custom/ || exit 1
-```
-
-Make executable: `chmod +x .git/hooks/pre-commit`
-
-### Installing PHPCS with Drupal Standards
-
-```bash
-composer require --dev drupal/coder
-./vendor/bin/phpcs --config-set installed_paths vendor/drupal/coder/coder_sniffer
-```
 
 ## AI-Assisted Development Patterns
 
@@ -1164,17 +1110,9 @@ cat modules/custom/my_module/src/Plugin/Block/RecentArticlesBlock.php
 # (AI edits the generated file to add business logic)
 ```
 
-#### Phase 4: Auto-Generate Tests
+#### Phase 4: Verify Behavior
 
-**Always generate tests alongside code:**
-
-```bash
-# Generate kernel test for the new functionality
-drush generate test:kernel --answers='{
-  "module": "my_module",
-  "class": "RecentArticlesBlockTest"
-}'
-```
+Add or extend tests for changed behavior in the project's existing suite. Use the matching test base class and run the tests with the project's configured runner.
 
 ### Iterative Development Workflow
 
@@ -1198,7 +1136,7 @@ drush generate test:kernel --answers='{
 │     - Check security (XSS, SQL injection, access)           │
 │     - Verify DI compliance                                  │
 │     - Validate config schema                                │
-│     - Run PHPCS and fix issues                              │
+│     - Run the configured quality checks                              │
 ├─────────────────────────────────────────────────────────────┤
 │  4. TEST                                                    │
 │     - Run generated tests                                   │
@@ -1216,7 +1154,7 @@ drush generate test:kernel --answers='{
 
 | Issue | Solution |
 |-------|----------|
-| PHPCS errors | Run `phpcbf` for auto-fix, manual fix for complex issues |
+| PHPCS errors | Fix changed files against the project ruleset |
 | Missing DI | Add to constructor, update `create()` method |
 | No cache metadata | Add `#cache` with tags, contexts, max-age |
 | Missing access check | Add permission check or access handler |

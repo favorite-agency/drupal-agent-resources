@@ -138,15 +138,7 @@ class EntityId {
    drush status --fields=drupal-version,php-version
    ```
 
-2. **Scan for Deprecations**
-   ```bash
-   # Install if needed
-   composer require --dev mglaman/drupal-check
-
-   # Scan custom modules
-   vendor/bin/drupal-check modules/custom
-   vendor/bin/drupal-check themes/custom
-   ```
+2. **Scan for Deprecations** using the project's configured PHPStan deprecation rules, Rector dry run, or other existing compatibility checks.
 
 3. **Contrib Module Compatibility**
    ```bash
@@ -233,22 +225,8 @@ class EntityId {
    drush status --field=php-version
    ```
 
-2. **Install Analysis Tools**
-   ```bash
-   composer require --dev phpstan/phpstan
-   composer require --dev mglaman/drupal-check
-   ```
-
-3. **Scan for Deprecated Functions**
-   ```bash
-   # PHPStan with Drupal extension
-   vendor/bin/phpstan analyse modules/custom themes/custom \
-     --level=5 \
-     --memory-limit=1G
-
-   # Drupal-specific deprecations
-   vendor/bin/drupal-check modules/custom
-   ```
+2. **Find the existing analysis tools and config** in the project's Composer scripts or CI.
+3. **Scan for deprecations** using that configuration. Prefer PHPStan level 8 when the project leaves the level open.
 
 4. **Check Composer Dependencies**
    ```bash
@@ -297,12 +275,12 @@ class EntityId {
 ## Composer Dependencies
 - ✓ symfony/symfony: 7.1 supports PHP 8.4
 - ✓ drupal/core: 11.0 supports PHP 8.4
-- ⚠ phpunit/phpunit: Update to 11.x for PHP 8.4 support
+- ⚠ PHPUnit: Check the version locked by the project against PHP 8.4
 
 ## Next Steps
 1. Fix 3 implicitly nullable parameter warnings
 2. Update hash_pbkdf2() usage
-3. Update phpunit: composer require --dev phpunit/phpunit:^11
+3. Check whether the existing PHPUnit suite runs on PHP 8.4
 4. Test in PHP 8.4 environment before production upgrade
 ```
 
@@ -321,59 +299,11 @@ class EntityId {
 **Purpose**: Automated deprecation detection and fixing with Rector
 
 **Workflow**:
-1. **Install Rector and drupal-rector**
-   ```bash
-   composer require --dev rector/rector
-   composer require --dev palantirnet/drupal-rector
-   ```
 
-2. **Create/Update rector.php Configuration**
-   ```php
-   // rector.php
-   use Rector\Config\RectorConfig;
-   use DrupalRector\Set\Drupal10SetList;
-
-   return RectorConfig::configure()
-     ->withPaths([
-       __DIR__ . '/modules/custom',
-       __DIR__ . '/themes/custom',
-     ])
-     ->withSets([
-       Drupal10SetList::DRUPAL_10,
-     ]);
-   ```
-
-3. **Dry Run - Preview Changes**
-   ```bash
-   vendor/bin/rector process --dry-run
-   ```
-
-4. **Show User Preview and Request Confirmation**
-   ```
-   Found 23 deprecations that can be auto-fixed:
-
-   1. Replace deprecated entity_load() with entityTypeManager (8 files)
-   2. Replace @Translation with TranslatableMarkup import (5 files)
-   3. Update plugin annotations to attributes (10 plugins)
-
-   Apply these fixes? [y/N]
-   ```
-
-5. **Apply Fixes** (if user confirms)
-   ```bash
-   vendor/bin/rector process
-   ```
-
-6. **Run PHPCS to Fix Code Style**
-   ```bash
-   vendor/bin/phpcs --standard=Drupal,DrupalPractice modules/custom
-   vendor/bin/phpcbf --standard=Drupal modules/custom
-   ```
-
-7. **Generate Summary**
-   ```bash
-   git diff --stat
-   ```
+1. Find the project's Rector command and configured Drupal target. Use the command only in projects that already configure Rector.
+2. Preview changes within the requested path with `vendor/bin/rector process --config rector.php --dry-run PATH`, or the project's equivalent.
+3. Review and apply the scoped changes when requested.
+4. Rerun affected tests and any configured PHPCS checks. Summarize changes and checks that could run.
 
 **Report Format**:
 ```
@@ -415,13 +345,6 @@ class EntityId {
    - Requires architectural review for proper DI
 ```
 
-**Safety Features**:
-- Always runs with --dry-run first
-- Shows diff before applying
-- Requires user confirmation
-- Creates git checkpoint suggestion
-- Runs code style fixes after
-
 **Integration Points**:
 - Called by `/drupal11-readiness` workflow
 - Uses `drupal-11-upgrade` skill patterns
@@ -446,28 +369,7 @@ Functional Test → Full Drupal install, browser testing
 FunctionalJavascript → Testing AJAX, JavaScript behaviors
 ```
 
-**PHPUnit Configuration**:
-```xml
-<!-- phpunit.xml -->
-<phpunit bootstrap="web/core/tests/bootstrap.php">
-  <testsuites>
-    <testsuite name="unit">
-      <directory>./modules/custom/*/tests/src/Unit</directory>
-    </testsuite>
-    <testsuite name="kernel">
-      <directory>./modules/custom/*/tests/src/Kernel</directory>
-    </testsuite>
-    <testsuite name="functional">
-      <directory>./modules/custom/*/tests/src/Functional</directory>
-    </testsuite>
-  </testsuites>
-  <php>
-    <env name="SIMPLETEST_BASE_URL" value="http://localhost"/>
-    <env name="SIMPLETEST_DB" value="mysql://db:db@localhost/db"/>
-    <env name="BROWSERTEST_OUTPUT_DIRECTORY" value="/tmp"/>
-  </php>
-</phpunit>
-```
+**PHPUnit configuration**: Use the project's existing runner and test environment. Refer to Drupal core's `core/phpunit.xml.dist` for its bootstrap, test suites, and settings. [Running Drupal PHPUnit tests](https://www.drupal.org/docs/develop/automated-testing/phpunit-in-drupal/running-phpunit-tests)
 
 **Common Patterns**:
 
