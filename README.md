@@ -11,6 +11,18 @@
 
 ## Installation
 
+### CLI
+
+Run the Skills CLI from your Drupal project root with Node.js 22.20 or later. [Skills CLI docs](https://github.com/vercel-labs/skills#install-a-skill)
+
+```bash
+npx skills add favorite-agency/drupal-agent-resources --skill drupal-expert -a claude-code
+```
+
+Use `-a codex` for Codex or add `-g` to install for your user account across projects.
+
+### Manual
+
 Clone this repository and locate the [`drupal-expert` folder](.claude/skills/drupal-expert/). For web uploads, zip the folder so the archive contains `drupal-expert/SKILL.md`.
 
 - In **Claude Code**, copy the folder into your Drupal project’s `.claude/skills/` directory, then run `/drupal-expert`. [Claude Code docs](https://code.claude.com/docs/en/skills)
